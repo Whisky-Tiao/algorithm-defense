@@ -1,0 +1,129 @@
+[
+  {
+    "model": "game.level",
+    "pk": 1,
+    "fields": {
+      "level_id": 1,
+      "title": "Hello World 的逆袭",
+      "intro_text": "第一批 Bug 正在逃窜！部署 O(1) 的 Variable 塔拦截它们！",
+      "config": {
+        "maxSlots": 10,
+        "lives": 20,
+        "availableTowers": ["Variable", "Stack"],
+        "availableModifiers": ["ForLoop"],
+        "waves": [
+          {
+            "delayBeforeWave": 3,
+            "enemies": [
+              {"type": "CharBug", "variant": "a", "count": 5, "interval": 1.0, "hp": 30, "speed": 50}
+            ]
+          },
+          {
+            "delayBeforeWave": 4,
+            "enemies": [
+              {"type": "CharBug", "variant": "a", "count": 4, "interval": 0.8, "hp": 30, "speed": 55},
+              {"type": "CharBug", "variant": "0", "count": 4, "interval": 1.0, "hp": 50, "speed": 45}
+            ]
+          },
+          {
+            "delayBeforeWave": 4,
+            "enemies": [
+              {"type": "CharBug", "variant": "?", "count": 3, "interval": 1.2, "hp": 60, "speed": 60},
+              {"type": "CharBug", "variant": "a", "count": 6, "interval": 0.6, "hp": 30, "speed": 55},
+              {"type": "CharBug", "variant": "0", "count": 4, "interval": 0.8, "hp": 50, "speed": 50}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "model": "game.level",
+    "pk": 2,
+    "fields": {
+      "level_id": 2,
+      "title": "遍历的艺术",
+      "intro_text": "字符串蛇怪来袭！单体塔刮痧无效，必须用 Array+ForLoop 形成 O(n) 贯穿激光！",
+      "config": {
+        "maxSlots": 15,
+        "lives": 15,
+        "availableTowers": ["Variable", "Array", "Stack"],
+        "availableModifiers": ["ForLoop", "IfElse"],
+        "waves": [
+          {
+            "delayBeforeWave": 3,
+            "enemies": [
+              {"type": "CharBug", "variant": "a", "count": 6, "interval": 0.7, "hp": 30, "speed": 55}
+            ]
+          },
+          {
+            "delayBeforeWave": 4,
+            "enemies": [
+              {"type": "StringSnake", "variant": "overflow", "count": 2, "interval": 3.0, "hp": 120, "speed": 35}
+            ]
+          },
+          {
+            "delayBeforeWave": 4,
+            "enemies": [
+              {"type": "StringSnake", "variant": "malloc", "count": 3, "interval": 2.5, "hp": 150, "speed": 40},
+              {"type": "CharBug", "variant": "0", "count": 5, "interval": 0.6, "hp": 40, "speed": 60}
+            ]
+          },
+          {
+            "delayBeforeWave": 5,
+            "enemies": [
+              {"type": "StringSnake", "variant": "segmentation_fault", "count": 2, "interval": 2.0, "hp": 200, "speed": 45},
+              {"type": "StringSnake", "variant": "overflow", "count": 2, "interval": 2.5, "hp": 180, "speed": 35},
+              {"type": "CharBug", "variant": "?", "count": 8, "interval": 0.5, "hp": 50, "speed": 65}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "model": "game.level",
+    "pk": 3,
+    "fields": {
+      "level_id": 3,
+      "title": "补码与溢出的深渊",
+      "intro_text": "终极 Boss 降临！血量 2147483647 —— 唯一的办法是注入 ++ 让它溢出！",
+      "config": {
+        "maxSlots": 20,
+        "lives": 10,
+        "availableTowers": ["Variable", "Array", "Stack"],
+        "availableModifiers": ["ForLoop", "IfElse"],
+        "waves": [
+          {
+            "delayBeforeWave": 3,
+            "enemies": [
+              {"type": "CharBug", "variant": "a", "count": 8, "interval": 0.5, "hp": 40, "speed": 60},
+              {"type": "CharBug", "variant": "0", "count": 5, "interval": 0.7, "hp": 60, "speed": 50}
+            ]
+          },
+          {
+            "delayBeforeWave": 4,
+            "enemies": [
+              {"type": "StringSnake", "variant": "buffer", "count": 3, "interval": 2.0, "hp": 200, "speed": 40},
+              {"type": "CharBug", "variant": "?", "count": 6, "interval": 0.6, "hp": 50, "speed": 65}
+            ]
+          },
+          {
+            "delayBeforeWave": 5,
+            "enemies": [
+              {"type": "StringSnake", "variant": "segfault", "count": 4, "interval": 1.5, "hp": 250, "speed": 45},
+              {"type": "CharBug", "variant": "a", "count": 10, "interval": 0.4, "hp": 35, "speed": 70}
+            ]
+          },
+          {
+            "delayBeforeWave": 6,
+            "enemies": [
+              {"type": "IntOverflowBoss", "variant": "BOSS", "count": 1, "interval": 0, "hp": 2147483647, "speed": 15}
+            ]
+          }
+        ],
+        "bossMechanic": "overflow"
+      }
+    }
+  }
+]

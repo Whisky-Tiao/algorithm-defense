@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.claude/
+*.docx
+venv/
+__pycache__/
+*.pyc

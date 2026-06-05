@@ -5,7 +5,11 @@ build/
 coverage/
 
 # Local Claude Code files
-.claude/
+.claude/*
+!.claude/skills/
+!.claude/skills/**
+.claude/settings.local.json
+*/.claude/
 
 # Python caches and tooling
 __pycache__/

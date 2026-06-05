@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>算法防线：复杂度战争</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0D0E14;
+      font-family: 'JetBrains Mono', monospace;
+      color: #C0CAF5;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    #game-container {
+      position: relative;
+      width: 960px;
+      height: 690px;
+    }
+    #game-canvas {
+      position: absolute;
+      top: 50px;
+      left: 0;
+      background: #1A1B26;
+      border: 2px solid #414868;
+    }
+    /* CRT overlay */
+    #crt-overlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 960px; height: 690px;
+      pointer-events: none;
+      z-index: 40;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.06) 2px, rgba(0,0,0,0.06) 4px);
+      animation: crt-flicker 1.5s infinite;
+    }
+    @keyframes crt-flicker { 0%{opacity:0.98;} 50%{opacity:1;} 100%{opacity:0.97;} }
+
+    /* ── HUD — IDE Status Bar ── */
+    #hud {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 50px;
+      background: #0D0E14;
+      border-bottom: 1px solid #73DACA;
+      display: flex; align-items: center; padding: 0 10px; gap: 8px;
+      font-size: 11px; z-index: 16; pointer-events: auto;
+    }
+    #hud .hud-spacer { flex: 1; min-width: 4px; }
+    #hud .hud-sep { color: #414868; margin: 0 2px; }
+    #hud .level-title { color: #73DACA; font-weight: 700; font-size: 12px; text-align: center; white-space: nowrap; }
+    #hud .complexity-bar { flex: 1; max-width: 160px; height: 16px; background: #0A0B10; border: 1px solid #282A36; overflow: hidden; position: relative; }
+    #hud .complexity-fill { height: 100%; background: #73DACA; transition: width 0.3s, background-color 0.3s; }
+    #hud .complexity-fill.warn { background: #E0AF68; }
+    #hud .complexity-fill.danger { background: #F7768E; }
+    #hud .complexity-text { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #565F89; }
+    #hud .lives { color: #F7768E; font-weight: 700; font-size: 12px; white-space: nowrap; }
+    #hud .wave-info { color: #7AA2F7; font-size: 11px; white-space: nowrap; }
+    #hud .score-info { color: #E0AF68; font-size: 11px; white-space: nowrap; }
+    #speed-control { display: flex; gap: 1px; }
+    #speed-control button { background: transparent; border: none; color: #565F89; font-family: inherit; font-size: 9px; padding: 2px 4px; cursor: pointer; }
+    #speed-control button:hover { color: #73DACA; }
+    #speed-control button.active { color: #73DACA; border-bottom: 1px solid #73DACA; }
+    #upgrade-bar { display: flex; gap: 2px; }
+    #upgrade-bar button { background: transparent; border: none; color: #7AA2F7; font-family: inherit; font-size: 9px; padding: 2px 4px; cursor: pointer; white-space: nowrap; }
+    #upgrade-bar button:hover { color: #73DACA; text-decoration: underline; }
+
+    /* ── Card Bar — Terminal tab labels ── */
+    #card-bar {
+      position: absolute; top: 50px; left: 0;
+      width: 960px; height: 40px;
+      background: #0D0E14;
+      border-bottom: 1px solid #282A36;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0 8px; gap: 8px;
+      z-index: 14; pointer-events: auto;
+    }
+    .card-bar-slot {
+      display: flex; align-items: center; gap: 3px; padding: 2px 6px;
+      cursor: pointer; position: relative;
+      color: #565F89; font-size: 11px;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s; user-select: none; white-space: nowrap;
+    }
+    .card-bar-slot:hover { color: #8A8FAA; border-bottom-color: #3A3D50; }
+    .card-bar-slot.selected {
+      color: #73DACA;
+      border-bottom-color: #73DACA;
+    }
+    .card-bar-slot.modifier-slot { color: #BB9AF7; }
+    .card-bar-slot.selected.modifier-slot { color: #BB9AF7; border-bottom-color: #BB9AF7; }
+    .card-bar-slot.cooldown {
+      color: #3A3D50; cursor: not-allowed; text-decoration: line-through;
+    }
+    .card-bar-slot.cooldown:hover { border-bottom-color: transparent; }
+    .slot-icon { font-size: 12px; }
+    .slot-label { font-size: 10px; }
+    .slot-cost { font-size: 8px; opacity: 0.5; }
+    .slot-cd-overlay { display: none; }
+
+    /* ── Card Select Screen — Terminal Configurator ── */
+    #card-select-screen {
+      position: absolute; top: 0; left: 0;
+      width: 960px; height: 690px;
+      background: rgba(13,14,20,0.96);
+      display: flex; flex-direction: column; align-items: center;
+      z-index: 30; pointer-events: auto;
+    }
+    #card-select-screen.hidden { display: none; }
+    #card-select-screen .cs-term {
+      width: 640px; margin-top: 40px;
+      background: #0D0E14; border: 1px solid #414868;
+      border-radius: 6px; overflow: hidden;
+    }
+    #card-select-screen .cs-term-chrome {
+      height: 26px; background: #161824;
+      border-bottom: 1px solid #282A36;
+      display: flex; align-items: center; padding: 0 10px; gap: 6px;
+    }
+    #card-select-screen .cs-term-dot { width: 8px; height: 8px; border-radius: 50%; }
+    #card-select-screen .cs-term-dot.r { background: #F7768E; }
+    #card-select-screen .cs-term-dot.y { background: #E0AF68; }
+    #card-select-screen .cs-term-dot.g { background: #9ECE6A; }
+    #card-select-screen .cs-term-ttl { flex: 1; text-align: center; font-size: 9px; color: #565F89; margin-right: 24px; }
+    #card-select-screen .cs-term-body {
+      padding: 14px 20px 10px;
+      font-size: 12px; line-height: 1.8;
+      max-height: 420px; overflow-y: auto;
+    }
+    #card-select-screen .cs-prompt { color: #73DACA; font-weight: 700; margin-bottom: 6px; }
+    #card-select-screen .cs-cmd { color: #C0CAF5; }
+    #card-select-screen .cs-flag { color: #E0AF68; }
+    #card-select-screen .cs-hr {
+      color: #414868; margin: 6px 0; user-select: none;
+    }
+    .cs-card {
+      display: flex; align-items: center; gap: 8px; padding: 2px 4px;
+      cursor: pointer; color: #565F89; border-left: 2px solid transparent;
+      transition: all 0.15s; user-select: none;
+    }
+    .cs-card:hover { color: #8A8FAA; background: #14162A; }
+    .cs-card.selected { color: #C0CAF5; background: #1A2B2B; border-left-color: #73DACA; }
+    .cs-card .cs-check { color: #565F89; font-size: 10px; width: 20px; flex-shrink: 0; }
+    .cs-card.selected .cs-check { color: #73DACA; }
+    .cs-card .cs-icon { font-size: 13px; width: 18px; text-align: center; flex-shrink: 0; }
+    .cs-card .cs-name { flex: 1; font-size: 11px; }
+    .cs-card .cs-cost { font-size: 9px; opacity: 0.6; width: 36px; text-align: right; flex-shrink: 0; }
+    .cs-card .cs-meta { font-size: 9px; opacity: 0.4; width: 180px; flex-shrink: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cs-card.locked { opacity: 0.25; cursor: not-allowed; }
+    .cs-card.locked:hover { background: transparent; color: #3A3D50; }
+    .cs-card.locked .cs-name::before { content: '# '; color: #3A3D50; }
+    .cs-footer { text-align: center; margin-top: 18px; }
+    .cs-footer .cs-count { font-size: 12px; color: #565F89; margin-bottom: 10px; }
+    .cs-footer .cs-count span { color: #7AA2F7; }
+    #btn-start-level {
+      background: transparent; border: 1px solid #73DACA; color: #73DACA;
+      padding: 8px 24px; font-family: inherit; font-size: 12px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    #btn-start-level:hover { background: #73DACA; color: #0D0E14; }
+    #btn-start-level:disabled {
+      border-color: #414868; color: #414868; cursor: not-allowed;
+    }
+    #btn-start-level:disabled:hover { background: transparent; }
+
+    /* ── Unlock Screen — Terminal Package Install ── */
+    #unlock-screen {
+      position: absolute; top: 0; left: 0;
+      width: 960px; height: 690px;
+      background: rgba(13,14,20,0.94);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 30; pointer-events: auto;
+    }
+    #unlock-screen.hidden { display: none; }
+    #unlock-screen .unlock-term {
+      width: 560px; background: #0D0E14; border: 1px solid #414868;
+      border-radius: 6px; overflow: hidden;
+    }
+    #unlock-screen .unlock-chrome {
+      height: 26px; background: #161824; border-bottom: 1px solid #282A36;
+      display: flex; align-items: center; padding: 0 10px; gap: 6px;
+    }
+    #unlock-screen .unlock-body {
+      padding: 18px 22px; font-size: 12px; line-height: 1.9;
+    }
+    #unlock-screen .unlock-prompt { color: #73DACA; font-weight: 700; }
+    #unlock-screen .unlock-pkg { color: #7AA2F7; font-weight: 700; }
+    #unlock-screen .unlock-line { color: #C0CAF5; margin-bottom: 2px; }
+    #unlock-screen .unlock-dim { color: #565F89; }
+    #unlock-screen .unlock-name { color: #73DACA; }
+    #unlock-screen .unlock-hr { color: #414868; margin: 8px 0; }
+    #unlock-screen .unlock-badge {
+      font-size: 11px; color: #9ECE6A; margin-bottom: 4px;
+    }
+    #unlock-screen .flavor-box {
+      padding: 8px 0; color: #565F89; font-style: italic;
+    }
+    #unlock-screen .flavor-title { font-size: 11px; color: #E0AF68; font-weight: 700; margin-bottom: 4px; }
+    #unlock-screen .flavor-text { font-size: 11px; color: #8A8FAA; line-height: 1.6; white-space: pre-line; }
+    #unlock-screen .flavor-code {
+      margin-top: 6px; padding: 6px 10px; background: #0A0B10; border-radius: 3px;
+      font-size: 10px; color: #73DACA; white-space: pre-line; line-height: 1.5;
+    }
+    #unlock-screen .unlock-cards { margin: 4px 0; }
+    .unlock-card {
+      padding: 4px 0; font-size: 12px; color: #C0CAF5;
+    }
+    .unlock-card .uc-icon { font-size: 14px; margin-right: 6px; }
+    .unlock-card .uc-name { color: #73DACA; }
+    .unlock-card .uc-type { color: #565F89; font-size: 10px; }
+    @keyframes unlock-pop {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    #btn-next-level {
+      background: transparent; border: 1px solid #73DACA; color: #73DACA;
+      padding: 8px 24px; font-family: inherit; font-size: 12px; cursor: pointer;
+      transition: all 0.2s; margin-top: 20px;
+    }
+    #btn-next-level:hover { background: #73DACA; color: #0D0E14; }
+
+    /* ── Alert — Terminal stderr ── */
+    #alert-overlay {
+      position: absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      padding:12px 24px; background:rgba(247,118,142,0.1); border:1px solid #F7768E;
+      color:#F7768E; font-size:13px; font-weight:700; z-index:25; pointer-events:none;
+      opacity:0; transition:opacity 0.3s;
+      display: flex; align-items: center; gap: 8px;
+    }
+    #alert-overlay.visible { opacity:1; }
+    #alert-overlay::before { content: 'stderr:'; color: #F7768E; font-size: 10px; opacity: 0.6; }
+    /* ── Wave announce — Terminal banner ── */
+    #wave-announce {
+      position: absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      font-size:22px; font-weight:700; color:#7AA2F7;
+      text-shadow:0 0 12px rgba(122,162,247,0.3);
+      z-index:25; pointer-events:none; opacity:0; transition:opacity 0.5s;
+    }
+    #wave-announce.visible { opacity:1; }
+    /* ── Result Screen — Process exit code style ── */
+    #result-screen {
+      position: absolute; top:0; left:0; width:960px; height:690px;
+      background:rgba(13,14,20,0.93); display:flex; flex-direction:column;
+      align-items:center; justify-content:center; z-index:30; pointer-events:auto;
+    }
+    #result-screen.hidden { display:none; }
+    #result-screen .result-term {
+      width: 520px; background: #0D0E14; border: 1px solid #414868;
+      border-radius: 6px; overflow: hidden;
+    }
+    #result-screen .result-chrome {
+      height: 26px; background: #161824; border-bottom: 1px solid #282A36;
+      display: flex; align-items: center; padding: 0 10px; gap: 6px;
+    }
+    #result-screen .result-body {
+      padding: 20px 24px; font-size: 12px; line-height: 1.9;
+      text-align: center;
+    }
+    #result-screen .result-prompt { color: #73DACA; }
+    #result-screen .result-cmd { color: #C0CAF5; }
+    #result-screen .result-error { color: #F7768E; font-weight: 700; font-size: 16px; margin: 10px 0; }
+    #result-screen .result-ok { color: #9ECE6A; font-weight: 700; font-size: 14px; margin: 10px 0; }
+    #result-screen .result-hr { color: #414868; margin: 6px 0; }
+    #result-screen .result-stats { font-size: 11px; color: #565F89; margin-bottom: 16px; text-align: center; line-height: 2; }
+    #result-screen .result-stats strong { color: #E0AF68; font-size: 15px; }
+    #result-screen .result-btns { display: flex; gap: 14px; justify-content: center; }
+    #result-screen .result-btn {
+      background: transparent; border: 1px solid #565F89; color: #565F89;
+      padding: 6px 16px; font-family: inherit; font-size: 11px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    #result-screen .result-btn:hover { border-color: #73DACA; color: #73DACA; }
+    #result-screen .result-btn.primary { border-color: #73DACA; color: #73DACA; }
+    #result-screen .result-btn.primary:hover { background: #73DACA; color: #0D0E14; }
+    /* ── Pause — Terminal style ── */
+    #pause-overlay {
+      position: absolute; top:0; left:0; width:960px; height:690px;
+      background:rgba(13,14,20,0.65); display:flex; align-items:center; justify-content:center;
+      z-index:25; font-size:16px; color:#565F89;
+    }
+    #pause-overlay.hidden { display:none; }
+    #pause-overlay::before { content: '⏸ SIGSTOP — '; color: #E0AF68; }
+
+    /* ── Tower info — IDE tooltip ── */
+    #tower-info {
+      position: absolute;
+      background:#1A1B26; border:1px solid #73DACA;
+      padding:10px 14px; font-size:10px; z-index:15; pointer-events:auto; min-width:180px;
+    }
+    #tower-info.hidden { display:none; }
+    #tower-info .info-title { font-weight:700; font-size:12px; color:#73DACA; margin-bottom:2px; }
+    #tower-info .info-title::before { content: '// '; color: #565F89; font-weight: 400; }
+    #tower-info .info-row { color:#565F89; margin-top:2px; font-size: 10px; }
+    #tower-info .info-row::before { content: '  '; }
+    #tower-info button {
+      margin-top:6px; background:transparent; border:1px solid #F7768E; color:#F7768E;
+      padding:2px 8px; font-family:inherit; font-size:9px; cursor:pointer;
+    }
+    #tower-info button:hover { background:#F7768E; color:#1A1B26; }
+    #tower-info button::before { content: '$ '; }
+
+    /* ── Menu Screen — Terminal/IDE Style ── */
+    #menu-screen {
+      position: absolute; top:0; left:0; width:960px; height:690px;
+      background: #0D0E14;
+      display: flex; align-items: center; justify-content: center;
+      z-index:30; pointer-events:auto;
+    }
+    #menu-screen.hidden { display:none; }
+
+    /* Terminal window frame */
+    .term-window {
+      width: 680px; max-height: 620px;
+      background: #0D0E14;
+      border: 1px solid #414868;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 0 40px rgba(0,0,0,0.5), 0 0 2px rgba(65,72,104,0.5);
+    }
+    .term-chrome {
+      height: 28px; background: #161824;
+      border-bottom: 1px solid #282A36;
+      display: flex; align-items: center; padding: 0 12px; gap: 7px;
+      flex-shrink: 0;
+    }
+    .term-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+    }
+    .term-dot.red    { background: #F7768E; }
+    .term-dot.yellow { background: #E0AF68; }
+    .term-dot.green  { background: #9ECE6A; }
+    .term-title {
+      flex: 1; text-align: center; color: #565F89;
+      font-family: 'JetBrains Mono', monospace; font-size: 10px;
+      margin-right: 36px;
+    }
+
+    /* Terminal body */
+    .term-body {
+      padding: 16px 20px 12px;
+      overflow-y: auto; flex: 1;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      line-height: 1.7;
+    }
+    .term-line { color: #C0CAF5; margin-bottom: 2px; }
+    .term-prompt { color: #73DACA; font-weight: 700; }
+    .term-comment { color: #565F89; font-style: italic; margin-bottom: 10px; }
+    .term-cursor { color: #C0CAF5; animation: blink 0.8s step-end infinite; }
+    .term-bottom { margin-top: 14px; opacity: 0.5; }
+    @keyframes blink { 50% { opacity:0; } }
+
+    /* Username input — terminal style */
+    #username-section {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 16px;
+      font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    }
+    #username-section .term-prompt { min-width: 0; }
+    #username-input {
+      background: transparent; border: none; border-bottom: 1px solid #414868;
+      color: #7AA2F7; font-family: 'JetBrains Mono', monospace; font-size: 13px;
+      padding: 2px 0; width: 180px; outline: none; caret-color: #73DACA;
+    }
+    #username-input:focus { border-bottom-color: #73DACA; }
+    #username-input::placeholder { color: #3A3D50; }
+    .input-cursor { color: #73DACA; animation: blink 0.8s step-end infinite; }
+
+    /* File Explorer */
+    #term-file-explorer {
+      border: 1px solid #282A36; border-radius: 4px;
+      margin-bottom: 14px;
+      background: #0A0B10;
+      overflow: hidden;
+    }
+    .explorer-header, .explorer-footer {
+      color: #414868; font-size: 10px; padding: 4px 12px;
+      user-select: none;
+    }
+    .explorer-header { border-bottom: 1px solid #1A1C28; }
+    .explorer-footer { border-top: 1px solid #1A1C28; margin-top: -1px; }
+
+    .file-tree {
+      padding: 4px 0; max-height: 300px; overflow-y: auto;
+    }
+
+    /* Tree folder */
+    .tree-folder {
+      padding: 3px 12px; cursor: pointer; user-select: none;
+      color: #7AA2F7; font-size: 12px;
+      display: flex; align-items: center; gap: 4px;
+      transition: background 0.1s;
+    }
+    .tree-folder:hover { background: #16182A; }
+    .tree-folder .folder-arrow {
+      font-size: 10px; width: 12px; color: #565F89; transition: transform 0.15s;
+    }
+    .tree-folder.open .folder-arrow { transform: rotate(90deg); }
+    .tree-folder .folder-icon { font-size: 14px; }
+    .tree-folder .folder-name { color: #7AA2F7; }
+    .tree-folder .folder-badge {
+      font-size: 9px; color: #565F89; margin-left: 6px;
+    }
+
+    /* Tree file */
+    .tree-file {
+      padding: 2px 12px 2px 36px; cursor: pointer; user-select: none;
+      font-size: 11px; color: #565F89;
+      display: flex; align-items: center; gap: 6px;
+      transition: background 0.1s;
+    }
+    .tree-file:hover { background: #14162A; }
+    .tree-file .file-icon { font-size: 12px; flex-shrink: 0; }
+    .tree-file .file-name { flex: 1; }
+    .tree-file .file-ext { color: #3A3D50; }
+    .tree-file .file-status {
+      font-size: 9px; flex-shrink: 0; margin-left: 8px;
+    }
+    .tree-file.done { color: #565F89; }
+    .tree-file.done .file-name { color: #565F89; text-decoration: line-through; opacity: 0.6; }
+    .tree-file.done .file-status { color: #9ECE6A; }
+    .tree-file.current { color: #C0CAF5; }
+    .tree-file.current .file-name { color: #73DACA; font-weight: 700; }
+    .tree-file.current .file-status { color: #73DACA; animation: blink 1.5s step-end infinite; }
+    .tree-file.current .file-icon { color: #73DACA; }
+    .tree-file.locked { color: #3A3D50; cursor: not-allowed; }
+    .tree-file.locked .file-icon { opacity: 0.4; }
+    .tree-file.locked:hover { background: transparent; }
+    .tree-file.hidden-file { display: none; }
+
+    /* Terminal command buttons */
+    #term-cmd-bar {
+      display: flex; gap: 10px; margin-bottom: 6px;
+    }
+    .term-cmd-btn {
+      background: transparent; border: none;
+      color: #7AA2F7; font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; padding: 0; cursor: pointer;
+      transition: color 0.15s;
+    }
+    .term-cmd-btn:hover { color: #73DACA; text-decoration: underline; }
+    #btn-unlock-all.term-cmd-btn { color: #E0AF68; }
+    #btn-unlock-all.term-cmd-btn:hover { color: #FF9E64; }
+    #btn-unlock-all:hover { border-color:#FF9E64; color:#FF9E64; background:#3A2A1E; }
+
+    /* ── Dialogue Overlay — Terminal Chat ── */
+    #dialogue-overlay {
+      position: absolute; top: 0; left: 0; width: 960px; height: 690px;
+      background: rgba(13,14,20,0.93); z-index: 35; pointer-events: auto;
+    }
+    #dialogue-overlay.hidden { display: none; }
+    #dialogue-skip {
+      position: absolute; top: 14px; right: 18px; z-index: 37;
+      background: none; border: none; color: #565F89;
+      font-family: inherit; font-size: 10px; padding: 2px 8px; cursor: pointer;
+    }
+    #dialogue-skip:hover { color: #F7768E; }
+    #dialogue-skip::before { content: '[Ctrl+C] '; font-size: 9px; }
+
+    .dialogue-avatar {
+      position: absolute; top: 160px; display: none; text-align: center; z-index: 36;
+    }
+    .dialogue-avatar.active { display: block; }
+    #dialogue-avatar-left  { left: 80px; }
+    #dialogue-avatar-right { right: 80px; }
+    .avatar-sprite {
+      width: 48px; height: 48px; border-radius: 4px;
+      border: 1px solid #565F89; margin: 0 auto;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 700; background: #0D0E14;
+    }
+    .avatar-sprite.gcc   { border-color: #73DACA; color: #73DACA; }
+    .avatar-sprite.segf  { border-color: #BB9AF7; color: #BB9AF7; }
+    .avatar-sprite.sdev  { border-color: #FF9E64; color: #FF9E64; }
+    .avatar-sprite.player{ border-color: #7AA2F7; color: #7AA2F7; }
+    .avatar-name {
+      font-size: 9px; color: #565F89; margin-top: 6px; text-align: center; font-weight: 700;
+    }
+    .avatar-name::before { content: 'whoami: '; font-weight: 400; }
+
+    #dialogue-box {
+      position: absolute; bottom: 100px; left: 100px; right: 100px;
+      background: #0D0E14; border: 1px solid #73DACA;
+      padding: 20px 24px; min-height: 100px;
+      box-shadow: 0 0 16px rgba(115,218,202,0.05);
+      z-index: 35;
+    }
+    #dialogue-speaker {
+      color: #E0AF68; font-weight: 700; font-size: 12px; margin-bottom: 10px;
+    }
+    #dialogue-speaker::before { content: '$ '; color: #73DACA; font-weight: 700; }
+    #dialogue-text { color: #C0CAF5; font-size: 12px; line-height: 1.8; min-height: 36px; }
+    .dialogue-continue {
+      color: #565F89; font-size: 10px; text-align: right; margin-top: 14px;
+      animation: blink 1.2s step-end infinite;
+    }
+
+    /* ── Enemy Intel Panel — Terminal warning ── */
+    #enemy-intel-panel {
+      position:absolute; right:12px; top:85px; width:210px; padding:12px;
+      background:#0D0E14; border:1px solid #F7768E;
+      z-index:32; pointer-events:auto; font-size:10px;
+    }
+    #enemy-intel-panel.hidden { display:none; }
+    #enemy-intel-panel h3 { color:#F7768E; font-size:11px; margin-bottom:8px; }
+    #enemy-intel-panel h3::before { content: '⚠ '; }
+    .intel-type-badge {
+      display:inline-block; padding:2px 6px; margin:2px;
+      font-size:9px; font-weight:700;
+      border:1px solid;
+    }
+    #intel-hints { font-size:9px; color:#565F89; margin-top:8px; padding-left:14px; }
+    #intel-hints li { margin:3px 0; }
+    #intel-hints li::marker { color: #F7768E; }
+
+    /* ── Wiki Screen ── */
+    #wiki-screen {
+      position:absolute; top:0; left:0; width:960px; height:690px;
+      background:rgba(13,14,20,0.97); z-index:35; overflow-y:auto;
+      padding:24px 32px; pointer-events:auto;
+    }
+    #wiki-screen.hidden { display:none; }
+    #wiki-header { display:flex; align-items:center; gap:16px; margin-bottom:18px; }
+    #wiki-header h2 { color:#73DACA; font-size:22px; }
+    #wiki-back, #wiki-detail-back {
+      background:#24283B; border:1px solid #414868; color:#C0CAF5;
+      font-family:inherit; font-size:11px; padding:4px 12px; cursor:pointer; border-radius:3px;
+    }
+    #wiki-back:hover, #wiki-detail-back:hover { border-color:#73DACA; color:#73DACA; }
+    #wiki-tabs { display:flex; gap:2px; margin-bottom:18px; }
+    .wiki-tab {
+      background:#1E2030; border:1px solid #2A2D3A; color:#565F89;
+      font-family:inherit; font-size:12px; padding:6px 20px; cursor:pointer;
+    }
+    .wiki-tab.active { border-color:#73DACA; color:#73DACA; background:#1A2B2B; }
+    #wiki-grid { display:flex; flex-wrap:wrap; gap:10px; }
+    .wiki-card {
+      width:150px; padding:18px 12px;
+      background: linear-gradient(145deg, #1E2030 0%, #252840 100%);
+      border:2px solid #2A2D3A; border-radius:10px; cursor:pointer;
+      text-align:center; transition:all 0.2s;
+    }
+    .wiki-card:hover { border-color:#73DACA; transform:translateY(-2px); }
+    .wiki-card.locked { opacity:0.3; cursor:not-allowed; filter:grayscale(1); }
+    .wiki-card.locked:hover { border-color:#2A2D3A; transform:none; }
+    .wiki-card .wiki-icon { font-size:22px; margin-bottom:6px; }
+    .wiki-card .wiki-name { font-size:11px; color:#C0CAF5; font-weight:700; }
+    .wiki-card .wiki-chapter { font-size:9px; color:#565F89; margin-top:2px; }
+    #wiki-detail { padding:10px 0; }
+    #wiki-detail.hidden { display:none; }
+    #wiki-detail-header { display:flex; align-items:center; gap:12px; margin:14px 0; }
+    #wiki-detail-name { font-size:18px; color:#73DACA; font-weight:700; }
+    #wiki-detail-tabs { display:flex; gap:2px; margin-bottom:16px; }
+    .wiki-detail-tab {
+      background:#1E2030; border:1px solid #2A2D3A; color:#565F89;
+      font-family:inherit; font-size:11px; padding:4px 14px; cursor:pointer;
+    }
+    .wiki-detail-tab.active { border-color:#E0AF68; color:#E0AF68; }
+    .wiki-detail-panel { font-size:12px; color:#C0CAF5; line-height:1.9; }
+    .wiki-detail-panel.hidden { display:none; }
+    .wiki-stat-row { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid #24283B; }
+    .wiki-stat-label { color:#565F89; }
+    .wiki-stat-value { color:#C0CAF5; font-weight:700; }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas" width="960" height="640"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <span class="lives" id="hud-lives">♥ 20</span>
+      <div class="complexity-bar">
+        <div class="complexity-fill" id="complexity-fill" style="width:0%"></div>
+        <div class="complexity-text" id="complexity-text">0/0 slots</div>
+      </div>
+      <span class="hud-spacer"></span>
+      <span class="level-title" id="hud-level-title">算法防线</span>
+      <span class="hud-spacer"></span>
+      <span class="wave-info" id="hud-wave">Wave 0/0</span>
+      <span class="score-info" id="hud-score">Score: 0</span>
+      <div id="speed-control">
+        <button data-speed="0.5">0.5x</button>
+        <button data-speed="1" class="active">1x</button>
+        <button data-speed="2">2x</button>
+      </div>
+      <div id="upgrade-bar">
+        <button id="btn-cpu" title="[U] CPU">CPU Lv.0</button>
+        <button id="btn-l1" title="[I] L1">L1 Lv.0</button>
+        <button id="btn-l2" title="[O] L2">L2 Lv.0</button>
+      </div>
+    </div>
+
+    <!-- Card Bar -->
+    <div id="card-bar"></div>
+
+    <!-- Menu Screen — Terminal/IDE Style -->
+    <div id="menu-screen">
+      <div class="term-window">
+        <div class="term-chrome">
+          <span class="term-dot red"></span>
+          <span class="term-dot yellow"></span>
+          <span class="term-dot green"></span>
+          <span class="term-title">algo_defense — bash</span>
+        </div>
+        <div class="term-body">
+          <div class="term-line"><span class="term-prompt">$</span> ./algorithm_defense --start</div>
+          <div class="term-comment">// 选择关卡文件开始编译执行</div>
+
+          <div id="username-section">
+            <span class="term-prompt">login:</span>
+            <input type="text" id="username-input" maxlength="16" placeholder="New_Instance" autocomplete="off" />
+            <span class="input-cursor">_</span>
+          </div>
+
+          <div id="term-file-explorer">
+            <div class="explorer-header">├─ File Explorer ──────────────────────────</div>
+            <div id="level-select" class="file-tree"></div>
+            <div class="explorer-footer">└──────────────────────────────────────────</div>
+          </div>
+
+          <div id="term-cmd-bar">
+            <button id="wiki-open-btn" class="term-cmd-btn">$ man ./wiki</button>
+            <button id="btn-unlock-all" class="term-cmd-btn">$ sudo --unlock-all</button>
+          </div>
+
+          <div class="term-line term-bottom"><span class="term-prompt">$</span> <span class="term-cursor">_</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card Select Screen — Terminal Configurator -->
+    <div id="card-select-screen" class="hidden">
+      <div class="cs-term">
+        <div class="cs-term-chrome">
+          <span class="cs-term-dot r"></span>
+          <span class="cs-term-dot y"></span>
+          <span class="cs-term-dot g"></span>
+          <span class="cs-term-ttl">configure — bash</span>
+        </div>
+        <div class="cs-term-body">
+          <div class="cs-prompt">$ ./configure <span class="cs-flag">--mission</span> <span id="cs-cmd-title">select-cards</span></div>
+          <div id="cs-subtitle" style="color:#565F89;font-size:10px;margin-bottom:8px;"></div>
+          <div class="cs-hr">──────────────────────────────────────────────────</div>
+          <div id="cs-grid"></div>
+          <div class="cs-hr">──────────────────────────────────────────────────</div>
+          <div class="cs-footer">
+            <div class="cs-count" id="cs-count"></div>
+            <button id="btn-start-level" disabled>$ make --start</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unlock Screen — Terminal Package Install -->
+    <div id="unlock-screen" class="hidden">
+      <div class="unlock-term">
+        <div class="unlock-chrome">
+          <span class="cs-term-dot r"></span>
+          <span class="cs-term-dot y"></span>
+          <span class="cs-term-dot g"></span>
+          <span class="cs-term-ttl">apt — bash</span>
+        </div>
+        <div class="unlock-body">
+          <div><span class="unlock-prompt">$</span> sudo apt install <span class="unlock-pkg" id="unlock-badge">...</span></div>
+          <div class="unlock-dim">Reading package lists... Done</div>
+          <div class="unlock-line">The following NEW packages will be installed:</div>
+          <div class="unlock-cards" id="unlock-cards"></div>
+          <div class="unlock-line">Setting up packages... <span class="unlock-dim">Done.</span></div>
+          <div class="unlock-hr">──────────────────────────────────────────</div>
+          <div class="flavor-box">
+            <div class="flavor-title" id="flavor-title"></div>
+            <div class="flavor-text" id="flavor-text"></div>
+            <div class="flavor-code" id="flavor-code"></div>
+          </div>
+        </div>
+      </div>
+      <button id="btn-next-level">$ continue --next</button>
+    </div>
+
+    <!-- Dialogue Overlay -->
+    <div id="dialogue-overlay" class="hidden">
+      <button id="dialogue-skip">Skip</button>
+      <div id="dialogue-box">
+        <div id="dialogue-avatar-left" class="dialogue-avatar">
+          <div class="avatar-sprite" id="avatar-sprite-left"></div>
+          <div class="avatar-name" id="avatar-name-left"></div>
+        </div>
+        <div id="dialogue-avatar-right" class="dialogue-avatar">
+          <div class="avatar-sprite" id="avatar-sprite-right"></div>
+          <div class="avatar-name" id="avatar-name-right"></div>
+        </div>
+        <div id="dialogue-speaker"></div>
+        <div id="dialogue-text"></div>
+        <div class="dialogue-continue">[点击继续...]</div>
+      </div>
+    </div>
+
+    <!-- Enemy Intel Panel (shown inside card-select in challenge mode) -->
+    <div id="enemy-intel-panel" class="hidden">
+      <h3>⚠ 敌方情报</h3>
+      <div id="intel-types"></div>
+      <ul id="intel-hints"></ul>
+    </div>
+
+    <!-- Wiki / Encyclopedia Screen -->
+    <div id="wiki-screen" class="hidden">
+      <div id="wiki-header">
+        <button id="wiki-back">← 返回</button>
+        <h2>算法图鉴</h2>
+      </div>
+      <div id="wiki-tabs">
+        <button class="wiki-tab active" data-wiki-tab="towers">防御塔</button>
+        <button class="wiki-tab" data-wiki-tab="modifiers">词条</button>
+      </div>
+      <div id="wiki-grid"></div>
+      <div id="wiki-detail" class="hidden">
+        <button id="wiki-detail-back">← 返回列表</button>
+        <div id="wiki-detail-header">
+          <span id="wiki-detail-icon"></span>
+          <span id="wiki-detail-name"></span>
+        </div>
+        <div id="wiki-detail-tabs">
+          <button class="wiki-detail-tab active" data-wiki-dtab="game">游戏知识</button>
+          <button class="wiki-detail-tab" data-wiki-dtab="cs">编程知识</button>
+        </div>
+        <div id="wiki-detail-game" class="wiki-detail-panel"></div>
+        <div id="wiki-detail-cs" class="wiki-detail-panel hidden"></div>
+      </div>
+    </div>
+
+    <!-- Result Screen — Process Exit Code -->
+    <div id="result-screen" class="hidden">
+      <div class="result-term">
+        <div class="result-chrome">
+          <span class="cs-term-dot r"></span>
+          <span class="cs-term-dot y"></span>
+          <span class="cs-term-dot g"></span>
+          <span class="cs-term-ttl">process — bash</span>
+        </div>
+        <div class="result-body">
+          <div class="result-prompt">$</div>
+          <div class="result-cmd">./mission_execute</div>
+          <div id="result-title"></div>
+          <div class="result-hr">──────────────────────────────────────────</div>
+          <div class="result-stats" id="result-stats"></div>
+          <div class="result-hr">──────────────────────────────────────────</div>
+          <div class="result-btns">
+            <button id="btn-retry" class="result-btn primary">$ make --retry</button>
+            <button id="btn-menu" class="result-btn">$ cd ../menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlays -->
+    <div id="alert-overlay">Vector Border Exceeded!</div>
+    <div id="wave-announce"></div>
+    <div id="pause-overlay" class="hidden">PAUSED</div>
+
+    <!-- Tower Info Popup -->
+    <div id="tower-info" class="hidden">
+      <div class="info-title" id="info-title"></div>
+      <div class="info-row" id="info-complexity"></div>
+      <div class="info-row" id="info-modifiers"></div>
+      <button id="btn-sell">回收 (退还算力)</button>
+    </div>
+
+    <div id="crt-overlay"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

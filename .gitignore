@@ -8,6 +8,8 @@ coverage/
 .claude/*
 !.claude/skills/
 !.claude/skills/**
+!.claude/commands/
+!.claude/commands/**
 .claude/settings.local.json
 */.claude/
 

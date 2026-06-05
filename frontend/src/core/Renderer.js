@@ -23,14 +23,16 @@ export class Renderer {
     this.ctx.save();
     this.ctx.translate(this.shakeOffset.x, this.shakeOffset.y);
 
-    // Uniform background
-    this.ctx.fillStyle = '#1E1F2A';
+    const gradient = this.ctx.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    gradient.addColorStop(0, '#161824');
+    gradient.addColorStop(0.55, '#1A1B26');
+    gradient.addColorStop(1, '#11131C');
+    this.ctx.fillStyle = gradient;
     this.ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    // Grid lines
     this.ctx.strokeStyle = COLORS.GRID;
     this.ctx.lineWidth = 0.5;
-    this.ctx.globalAlpha = 0.12;
+    this.ctx.globalAlpha = 0.13;
     for (let x = 0; x <= CANVAS_WIDTH; x += GRID_SIZE) {
       this.ctx.beginPath();
       this.ctx.moveTo(x, 0);
@@ -43,6 +45,24 @@ export class Renderer {
       this.ctx.lineTo(CANVAS_WIDTH, y);
       this.ctx.stroke();
     }
+
+    this.ctx.globalAlpha = 0.05;
+    this.ctx.strokeStyle = COLORS.PATH_ACTIVE;
+    for (let y = 18; y < CANVAS_HEIGHT; y += 80) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(0, y);
+      this.ctx.lineTo(CANVAS_WIDTH, y);
+      this.ctx.stroke();
+    }
+
+    this.ctx.globalAlpha = 0.22;
+    this.ctx.fillStyle = COLORS.TEXT_DIM;
+    this.ctx.font = "8px 'JetBrains Mono', monospace";
+    for (let y = GRID_SIZE; y < CANVAS_HEIGHT; y += GRID_SIZE * 4) {
+      const label = `0x${(y * 16).toString(16).toUpperCase().padStart(4, '0')}`;
+      this.ctx.fillText(label, 8, y - 8);
+    }
+
     this.ctx.globalAlpha = 1;
     this.ctx.restore();
   }
@@ -119,11 +139,12 @@ export class Renderer {
     if (waypoints.length < 2) return;
     this.ctx.save();
     this.ctx.translate(this.shakeOffset.x, this.shakeOffset.y);
-    this.ctx.strokeStyle = COLORS.PATH;
-    this.ctx.lineWidth = GRID_SIZE - 4;
+
+    this.ctx.strokeStyle = '#0F111A';
+    this.ctx.lineWidth = GRID_SIZE + 10;
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
-    this.ctx.globalAlpha = 0.25;
+    this.ctx.globalAlpha = 0.85;
     this.ctx.beginPath();
     this.ctx.moveTo(waypoints[0].x, waypoints[0].y);
     for (let i = 1; i < waypoints.length; i++) {
@@ -131,18 +152,32 @@ export class Renderer {
     }
     this.ctx.stroke();
 
-    // Dashed center line
-    this.ctx.strokeStyle = COLORS.PATH_ACTIVE;
-    this.ctx.lineWidth = 2;
-    this.ctx.setLineDash([8, 8]);
-    this.ctx.globalAlpha = 0.5;
+    this.ctx.strokeStyle = COLORS.PATH;
+    this.ctx.lineWidth = GRID_SIZE - 4;
+    this.ctx.globalAlpha = 0.42;
     this.ctx.beginPath();
     this.ctx.moveTo(waypoints[0].x, waypoints[0].y);
     for (let i = 1; i < waypoints.length; i++) {
       this.ctx.lineTo(waypoints[i].x, waypoints[i].y);
     }
     this.ctx.stroke();
+
+    this.ctx.strokeStyle = COLORS.PATH_ACTIVE;
+    this.ctx.lineWidth = 2;
+    this.ctx.setLineDash([12, 10]);
+    this.ctx.lineDashOffset = -Date.now() / 80;
+    this.ctx.globalAlpha = 0.75;
+    this.ctx.shadowBlur = 8;
+    this.ctx.shadowColor = COLORS.PATH_ACTIVE;
+    this.ctx.beginPath();
+    this.ctx.moveTo(waypoints[0].x, waypoints[0].y);
+    for (let i = 1; i < waypoints.length; i++) {
+      this.ctx.lineTo(waypoints[i].x, waypoints[i].y);
+    }
+    this.ctx.stroke();
+
     this.ctx.setLineDash([]);
+    this.ctx.shadowBlur = 0;
     this.ctx.globalAlpha = 1;
     this.ctx.restore();
   }

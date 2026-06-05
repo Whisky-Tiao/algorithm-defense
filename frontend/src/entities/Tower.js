@@ -182,7 +182,6 @@ export class Tower {
     const bodyColor = '#24283B';
     const borderColor = glowColor;
 
-    // Tower body
     renderer.ctx.shadowBlur = this.selected ? 15 : 8;
     renderer.ctx.shadowColor = borderColor;
     renderer.ctx.fillStyle = bodyColor;
@@ -190,6 +189,31 @@ export class Tower {
     renderer.ctx.strokeStyle = borderColor;
     renderer.ctx.lineWidth = 2;
     renderer.ctx.strokeRect(this.x - half, this.y - half, half * 2, half * 2);
+
+    if (this.typeName === 'Bit') {
+      renderer.ctx.fillStyle = '#11131C';
+      renderer.ctx.fillRect(this.x - 10, this.y - 10, 20, 20);
+      renderer.ctx.strokeStyle = this.color;
+      renderer.ctx.lineWidth = 1;
+      renderer.ctx.strokeRect(this.x - 10, this.y - 10, 20, 20);
+      renderer.ctx.fillStyle = this.color;
+      renderer.ctx.font = "bold 10px 'JetBrains Mono', monospace";
+      renderer.ctx.textAlign = 'center';
+      renderer.ctx.textBaseline = 'middle';
+      renderer.ctx.fillText('01', this.x, this.y);
+      renderer.ctx.globalAlpha = 0.45;
+      renderer.ctx.fillText('1', this.x - 12, this.y - 13);
+      renderer.ctx.fillText('0', this.x + 12, this.y + 13);
+      renderer.ctx.globalAlpha = 1;
+    }
+
+    if (this.fireFlash > 0) {
+      renderer.ctx.strokeStyle = '#fff';
+      renderer.ctx.lineWidth = 1;
+      renderer.ctx.globalAlpha = 0.8;
+      renderer.ctx.strokeRect(this.x - half - 3, this.y - half - 3, half * 2 + 6, half * 2 + 6);
+      renderer.ctx.globalAlpha = 1;
+    }
 
     // Assert tower: draw detection circle
     if (this.revealsCloaked) {
@@ -204,14 +228,23 @@ export class Tower {
       renderer.ctx.globalAlpha = 1;
     }
 
-    // Barrel: points at target angle (360° auto-tracking)
-    const barrelLen = half * 0.8;
-    renderer.ctx.strokeStyle = glowColor;
-    renderer.ctx.lineWidth = 3;
-    renderer.ctx.beginPath();
-    renderer.ctx.moveTo(this.x, this.y);
-    renderer.ctx.lineTo(this.x + Math.cos(this.angle) * barrelLen, this.y + Math.sin(this.angle) * barrelLen);
-    renderer.ctx.stroke();
+    if (this.typeName !== 'Bit') {
+      const barrelLen = half * 0.8;
+      renderer.ctx.strokeStyle = glowColor;
+      renderer.ctx.lineWidth = 3;
+      renderer.ctx.beginPath();
+      renderer.ctx.moveTo(this.x, this.y);
+      renderer.ctx.lineTo(this.x + Math.cos(this.angle) * barrelLen, this.y + Math.sin(this.angle) * barrelLen);
+      renderer.ctx.stroke();
+    } else {
+      const pulseLen = half * 0.65;
+      renderer.ctx.strokeStyle = glowColor;
+      renderer.ctx.lineWidth = 2;
+      renderer.ctx.beginPath();
+      renderer.ctx.moveTo(this.x + Math.cos(this.angle) * 8, this.y + Math.sin(this.angle) * 8);
+      renderer.ctx.lineTo(this.x + Math.cos(this.angle) * pulseLen, this.y + Math.sin(this.angle) * pulseLen);
+      renderer.ctx.stroke();
+    }
 
     renderer.ctx.shadowBlur = 0;
 

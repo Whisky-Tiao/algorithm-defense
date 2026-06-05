@@ -286,6 +286,29 @@ export class Enemy {
       renderer.drawGlowRect(this.x - halfSize + 4, this.y - halfSize + 4, halfSize * 2 - 8, halfSize * 2 - 8, '#F7768E', 20);
       renderer.ctx.restore();
       renderer.drawText('BOSS', this.x, this.y, '#fff', 14, 'center');
+    } else if (this.type === 'CharBug') {
+      renderer.ctx.save();
+      renderer.ctx.translate(renderer.shakeOffset.x, renderer.shakeOffset.y);
+      renderer.ctx.shadowBlur = 8;
+      renderer.ctx.shadowColor = flashColor;
+      renderer.ctx.fillStyle = '#2D1B2F';
+      renderer.ctx.beginPath();
+      renderer.ctx.moveTo(this.x, this.y - halfSize);
+      renderer.ctx.lineTo(this.x + halfSize, this.y);
+      renderer.ctx.lineTo(this.x, this.y + halfSize);
+      renderer.ctx.lineTo(this.x - halfSize, this.y);
+      renderer.ctx.closePath();
+      renderer.ctx.fill();
+      renderer.ctx.strokeStyle = flashColor;
+      renderer.ctx.lineWidth = 2;
+      renderer.ctx.stroke();
+      renderer.ctx.shadowBlur = 0;
+      renderer.ctx.fillStyle = '#fff';
+      renderer.ctx.font = "bold 11px 'JetBrains Mono', monospace";
+      renderer.ctx.textAlign = 'center';
+      renderer.ctx.textBaseline = 'middle';
+      renderer.ctx.fillText(this.variant || '?', this.x, this.y);
+      renderer.ctx.restore();
     } else {
       renderer.drawGlowRect(this.x - halfSize, this.y - halfSize, halfSize * 2, halfSize * 2, flashColor, 6);
       renderer.drawText(this.variant || '?', this.x, this.y, '#fff', 11, 'center');

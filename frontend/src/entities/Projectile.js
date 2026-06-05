@@ -164,7 +164,22 @@ export class Projectile {
     const alpha = Math.min(1, this.lifeTimer / this.maxLifeTimer * 2);
 
     if (this.type === 'bullet') {
-      renderer.drawGlowCircle(this.x, this.y, 4, this.color, 10);
+      if (this.towerRef?.typeName === 'Bit') {
+        const bit = this.id % 2 === 0 ? '0' : '1';
+        renderer.ctx.save();
+        renderer.ctx.translate(renderer.shakeOffset.x, renderer.shakeOffset.y);
+        renderer.ctx.shadowBlur = 12;
+        renderer.ctx.shadowColor = this.color;
+        renderer.ctx.fillStyle = this.color;
+        renderer.ctx.font = "bold 11px 'JetBrains Mono', monospace";
+        renderer.ctx.textAlign = 'center';
+        renderer.ctx.textBaseline = 'middle';
+        renderer.ctx.fillText(bit, this.x, this.y);
+        renderer.ctx.shadowBlur = 0;
+        renderer.ctx.restore();
+      } else {
+        renderer.drawGlowCircle(this.x, this.y, 4, this.color, 10);
+      }
     } else if (this.type === 'laser') {
       renderer.ctx.save();
       renderer.ctx.globalAlpha = alpha;

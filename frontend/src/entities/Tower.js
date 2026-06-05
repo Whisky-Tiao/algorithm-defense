@@ -205,6 +205,17 @@ export class Tower {
       renderer.ctx.fillText('1', this.x - 12, this.y - 13);
       renderer.ctx.fillText('0', this.x + 12, this.y + 13);
       renderer.ctx.globalAlpha = 1;
+    } else if (this.typeName === 'QuickIndex') {
+      renderer.ctx.fillStyle = '#11131C';
+      renderer.ctx.fillRect(this.x - 11, this.y - 11, 22, 22);
+      renderer.ctx.strokeStyle = this.color;
+      renderer.ctx.lineWidth = 1;
+      renderer.ctx.strokeRect(this.x - 11, this.y - 11, 22, 22);
+      renderer.ctx.fillStyle = this.color;
+      renderer.ctx.font = "bold 10px 'JetBrains Mono', monospace";
+      renderer.ctx.textAlign = 'center';
+      renderer.ctx.textBaseline = 'middle';
+      renderer.ctx.fillText('#', this.x, this.y);
     }
 
     if (this.fireFlash > 0) {

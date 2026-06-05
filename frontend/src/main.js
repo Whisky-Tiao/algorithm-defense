@@ -35,6 +35,8 @@ const dialogueOverlay = document.getElementById('dialogue-overlay');
 const hudLevelTitle = document.getElementById('hud-level-title');
 const complexityFill = document.getElementById('complexity-fill');
 const complexityText = document.getElementById('complexity-text');
+const pressureFill = document.getElementById('pressure-fill');
+const pressureText = document.getElementById('pressure-text');
 const hudWave = document.getElementById('hud-wave');
 const hudLives = document.getElementById('hud-lives');
 const hudScore = document.getElementById('hud-score');
@@ -141,6 +143,7 @@ let betweenWaveTimer = 0;
 let selectedCards = [];
 let pendingLevelId = null;
 let cardCooldowns = {};
+let processingPressure = 0;
 
 function cardKey(cardId, isMod) { return isMod ? 'M:' + cardId : 'T:' + cardId; }
 
@@ -564,6 +567,7 @@ function startLevel(levelId) {
   selectedCardIsMod = false;
   selectedPlacedTower = null;
   cardCooldowns = {};
+  processingPressure = 0;
   _lastHudState = '';
 
   complexityMgr = new ComplexityManager(level.maxSlots);
@@ -602,6 +606,12 @@ function startLevel(levelId) {
   setTimeout(() => waveMgr.startNextWave(), 1500);
 }
 
+function calculateProcessingPressure() {
+  const activeEnemies = enemies.filter(enemy => !enemy.dead).length;
+  const pressureLimit = currentLevel?.pressureLimit || 18;
+  return Math.min(1, activeEnemies / pressureLimit);
+}
+
 // ── HUD ──
 let _lastHudState = '';
 function updateHUD() {
@@ -610,15 +620,21 @@ function updateHUD() {
   const pct = Math.round(frac * 100);
   const cls = 'complexity-fill' + (frac > 0.9 ? ' danger' : frac > 0.7 ? ' warn' : '');
   const slotsText = `slots ${complexityMgr.usedSlots}/${complexityMgr.maxSlots}`;
+  const pressurePct = Math.round(processingPressure * 100);
+  const pressureCls = 'pressure-fill' + (processingPressure > 0.9 ? ' danger' : processingPressure > 0.65 ? ' warn' : '');
+  const pressureLabel = `pressure ${pressurePct}%`;
   const waveText = waveMgr ? waveMgr.getCurrentWaveDisplay() : 'Wave 0/0';
   const livesText = `♥ ${lives}`;
   const scoreText = scoreSys ? scoreSys.getDisplayScore() : 'Score: 0';
-  const stateKey = `${pct}|${cls}|${slotsText}|${waveText}|${livesText}|${scoreText}`;
+  const stateKey = `${pct}|${cls}|${slotsText}|${pressurePct}|${pressureCls}|${waveText}|${livesText}|${scoreText}`;
   if (stateKey === _lastHudState) return;
   _lastHudState = stateKey;
   complexityFill.style.width = pct + '%';
   complexityFill.className = cls;
   complexityText.textContent = slotsText;
+  pressureFill.style.width = pressurePct + '%';
+  pressureFill.className = pressureCls;
+  pressureText.textContent = pressureLabel;
   hudWave.textContent = waveText;
   hudLives.textContent = livesText;
   hudScore.textContent = scoreText;
@@ -677,6 +693,7 @@ function update(dt) {
   }
 
   for (const enemy of enemies) enemy.update(dt);
+  processingPressure = calculateProcessingPressure();
 
   const assertTowers = towers.filter(t => t.revealsCloaked);
   for (const enemy of enemies) {
@@ -731,6 +748,7 @@ function render(alpha) {
   if (!currentLevel) return;
 
   renderer.drawPath(currentLevel.path);
+  renderer.drawCodePathNodes(currentLevel.codePathNodes);
 
   if (selectedCardId && !selectedCardIsMod && input.isInBounds()) {
     const stats = TOWER_CARDS[selectedCardId];

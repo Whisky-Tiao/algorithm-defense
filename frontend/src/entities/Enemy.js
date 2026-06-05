@@ -19,6 +19,8 @@ export class Enemy {
     this.isBoss = ENEMY_TYPES[this.type]?.isBoss || false;
     this.isSegmented = this.type === 'StringSnake';
     this.segmentCount = ENEMY_TYPES[this.type]?.segments || 1;
+    this.queryKey = config.queryKey || null;
+    this.repeatedQuery = !!config.repeatedQuery;
 
     this.pathRef = pathRef;
     this.distance = 0;
@@ -103,6 +105,7 @@ export class Enemy {
       case 'IntOverflowBoss':
         return 1.0;
       default:
+        if (this.repeatedQuery && sourceTowerType === 'QuickIndex') return 2.0;
         return 1.0;
     }
   }
@@ -312,6 +315,10 @@ export class Enemy {
     } else {
       renderer.drawGlowRect(this.x - halfSize, this.y - halfSize, halfSize * 2, halfSize * 2, flashColor, 6);
       renderer.drawText(this.variant || '?', this.x, this.y, '#fff', 11, 'center');
+    }
+
+    if (this.repeatedQuery) {
+      renderer.drawText('repeat', this.x, this.y - halfSize - 20, '#73DACA', 8, 'center');
     }
 
     // MemoryLeak: regen glow

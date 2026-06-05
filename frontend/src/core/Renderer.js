@@ -182,6 +182,36 @@ export class Renderer {
     this.ctx.restore();
   }
 
+  drawCodePathNodes(nodes = []) {
+    if (!nodes.length) return;
+    this.ctx.save();
+    this.ctx.translate(this.shakeOffset.x, this.shakeOffset.y);
+    this.ctx.font = "10px 'JetBrains Mono', monospace";
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+
+    for (const node of nodes) {
+      const w = Math.max(78, node.label.length * 9 + 20);
+      const h = 26;
+      const x = node.x - w / 2;
+      const y = node.y - h / 2;
+
+      this.ctx.fillStyle = 'rgba(15, 17, 26, 0.88)';
+      this.ctx.strokeStyle = node.color || COLORS.PATH_ACTIVE;
+      this.ctx.lineWidth = 1.5;
+      this.ctx.shadowBlur = 8;
+      this.ctx.shadowColor = node.color || COLORS.PATH_ACTIVE;
+      this.ctx.fillRect(x, y, w, h);
+      this.ctx.strokeRect(x, y, w, h);
+      this.ctx.shadowBlur = 0;
+
+      this.ctx.fillStyle = node.color || COLORS.TEXT;
+      this.ctx.fillText(node.label, node.x, node.y);
+    }
+
+    this.ctx.restore();
+  }
+
   shake(intensity = 6, duration = 0.3) {
     this.shakeIntensity = intensity;
     this.shakeDuration = duration;

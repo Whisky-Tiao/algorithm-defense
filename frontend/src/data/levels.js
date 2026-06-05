@@ -16,6 +16,7 @@ export const LEVELS = [
     subtitle: 'Chapter 1-1 · The Bit-Bang',
     intro: '内存总线中出现了原始数据损坏。G_CC 长老将指引你部署第一座 Bit 塔。',
     maxSlots: 8,
+    pressureLimit: 10,
     lives: 20,
     cardSlots: 1,
     availableTowers: ['Bit'],
@@ -26,6 +27,12 @@ export const LEVELS = [
       { x: 0, y: 260 },
       C(7, 6), C(7, 10), C(16, 10), C(16, 6),
       { x: CANVAS_WIDTH, y: 260 },
+    ],
+    codePathNodes: [
+      { label: 'input stream', ...C(2, 6) },
+      { label: 'scan loop', ...C(7, 6) },
+      { label: 'process()', ...C(16, 10) },
+      { label: 'output core', ...C(22, 6) },
     ],
     waves: [
       {
@@ -111,7 +118,7 @@ export const LEVELS = [
       },
     ],
     unlockReward: {
-      towers: [],
+      towers: ['QuickIndex'],
       modifiers: ['Increment'],
       title: '++ 自增运算符',
       subtitle: '新词条解锁！',
@@ -126,20 +133,19 @@ export const LEVELS = [
     type: 'challenge',
     title: '溢出试炼',
     subtitle: 'Chapter 1-3 · Overflow Trial',
-    intro: '自由选择卡牌，测试你对 Bit 塔和 ++ 词条的理解。混合编队即将来袭！',
+    intro: '重复查询输入正在冲击查询节点。尝试建立快速索引，而不是每次都逐个检查。',
     maxSlots: 16,
     lives: 15,
-    cardSlots: 3,
-    availableTowers: ['Bit'],
+    cardSlots: 2,
+    availableTowers: ['Bit', 'QuickIndex'],
     availableModifiers: ['Increment'],
     lockedDeck: null,
     enemyIntel: {
-      types: ['CharBug', 'StackOverflowBug', 'IntOverflowBoss'],
+      types: ['CharBug'],
       hints: [
-        'CharBug 数量多速度快，需要高频输出压制',
-        'StackOverflowBug 从队尾涌入，速度快（70）',
-        '⚠ IntOverflowBoss HP=2,147,483,647！必须用 ++ 词条触发 Integer Overflow 秒杀',
-        '给 Bit 塔挂载 ++ 词条，持续攻击 Boss 触发溢出',
+        'repeat 输入会反复查询同一批 key',
+        '逐个检查能打，但输入变多时 pressure 会明显升高',
+        '快速索引塔像快递柜编号：记住位置后可以直接定位 repeat 输入',
       ],
     },
     path: [
@@ -148,39 +154,38 @@ export const LEVELS = [
       C(15, 5), C(15, 11), C(20, 11),
       { x: CANVAS_WIDTH, y: 460 },
     ],
+    codePathNodes: [
+      { label: 'input stream', ...C(1, 4) },
+      { label: 'query loop', ...C(8, 4) },
+      { label: 'index table', ...C(15, 5) },
+      { label: 'output core', ...C(22, 11) },
+    ],
     waves: [
       {
         delayBeforeWave: 2,
-        hint: '第一章最终试炼！根据敌方情报选择你的卡牌组合。',
+        hint: 'repeat 输入开始出现：逐个检查可以处理，但压力会上升。试试在 query loop 附近部署快速索引塔。',
         enemies: [
-          { type: 'CharBug', variant: 'a', count: 6, interval: 0.7, hp: 40, speed: 55 },
-          { type: 'CharBug', variant: '0', count: 4, interval: 0.9, hp: 50, speed: 50 },
+          { type: 'CharBug', variant: 'keyA', count: 5, interval: 0.8, hp: 45, speed: 55, repeatedQuery: true, queryKey: 'A' },
+          { type: 'CharBug', variant: 'keyB', count: 5, interval: 0.8, hp: 45, speed: 55, repeatedQuery: true, queryKey: 'B' },
         ],
       },
       {
         delayBeforeWave: 4,
-        hint: '栈溢出虫从后方涌入！速度快，优先攻击。',
+        hint: '重复查询规模变大。快速索引塔对 repeat 输入造成 2x 伤害，像通过编号直接取包裹。',
         enemies: [
-          { type: 'StackOverflowBug', variant: 'SO', count: 5, interval: 0.8, hp: 50, speed: 75 },
+          { type: 'CharBug', variant: 'keyA', count: 8, interval: 0.45, hp: 50, speed: 60, repeatedQuery: true, queryKey: 'A' },
+          { type: 'CharBug', variant: 'keyC', count: 6, interval: 0.55, hp: 50, speed: 60, repeatedQuery: true, queryKey: 'C' },
         ],
       },
       {
         delayBeforeWave: 5,
-        hint: '混合编队！++ 词条加伤害 + 加快溢出，给每个 Bit 塔都挂上。',
+        hint: '混合输入：普通输入用 Bit 稳定处理，repeat 输入交给快速索引。',
         enemies: [
-          { type: 'CharBug', variant: '?', count: 8, interval: 0.5, hp: 55, speed: 60 },
-          { type: 'StackOverflowBug', variant: 'SO', count: 4, interval: 0.7, hp: 55, speed: 75 },
-        ],
-      },
-      {
-        delayBeforeWave: 8,
-        hint: '⚠ BOSS 降临！INT_MAX = 2,147,483,647 HP！给 Bit 塔挂 ++ 词条，持续攻击触发 Integer Overflow！',
-        enemies: [
-          { type: 'IntOverflowBoss', variant: 'BOSS', count: 1, interval: 0, hp: 2147483647, speed: 15 },
+          { type: 'CharBug', variant: '?', count: 5, interval: 0.65, hp: 55, speed: 60 },
+          { type: 'CharBug', variant: 'keyA', count: 8, interval: 0.45, hp: 60, speed: 62, repeatedQuery: true, queryKey: 'A' },
         ],
       },
     ],
-    bossMechanic: 'overflow',
     unlockReward: null,
     chapterEnd: true,
     nextChapter: 2,

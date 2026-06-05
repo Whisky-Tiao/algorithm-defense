@@ -55,11 +55,11 @@
     #hud .hud-spacer { flex: 1; min-width: 4px; }
     #hud .hud-sep { color: #414868; margin: 0 2px; }
     #hud .level-title { color: #73DACA; font-weight: 700; font-size: 12px; text-align: center; white-space: nowrap; }
-    #hud .complexity-bar { flex: 1; max-width: 160px; height: 16px; background: #0A0B10; border: 1px solid #282A36; overflow: hidden; position: relative; }
-    #hud .complexity-fill { height: 100%; background: #73DACA; transition: width 0.3s, background-color 0.3s; }
-    #hud .complexity-fill.warn { background: #E0AF68; }
-    #hud .complexity-fill.danger { background: #F7768E; }
-    #hud .complexity-text { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #565F89; }
+    #hud .complexity-bar, #hud .pressure-bar { flex: 1; max-width: 160px; height: 16px; background: #0A0B10; border: 1px solid #282A36; overflow: hidden; position: relative; }
+    #hud .complexity-fill, #hud .pressure-fill { height: 100%; background: #73DACA; transition: width 0.3s, background-color 0.3s; }
+    #hud .complexity-fill.warn, #hud .pressure-fill.warn { background: #E0AF68; }
+    #hud .complexity-fill.danger, #hud .pressure-fill.danger { background: #F7768E; }
+    #hud .complexity-text, #hud .pressure-text { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #565F89; }
     #hud .lives { color: #F7768E; font-weight: 700; font-size: 12px; white-space: nowrap; }
     #hud .wave-info { color: #7AA2F7; font-size: 11px; white-space: nowrap; }
     #hud .score-info { color: #E0AF68; font-size: 11px; white-space: nowrap; }
@@ -578,6 +578,10 @@
       <div class="complexity-bar">
         <div class="complexity-fill" id="complexity-fill" style="width:0%"></div>
         <div class="complexity-text" id="complexity-text">0/0 slots</div>
+      </div>
+      <div class="pressure-bar" title="processing pressure">
+        <div class="pressure-fill" id="pressure-fill" style="width:0%"></div>
+        <div class="pressure-text" id="pressure-text">pressure 0%</div>
       </div>
       <span class="hud-spacer"></span>
       <span class="level-title" id="hud-level-title">算法防线</span>

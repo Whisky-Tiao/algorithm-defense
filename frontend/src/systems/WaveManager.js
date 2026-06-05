@@ -32,6 +32,8 @@ export class WaveManager {
           variant: group.variant,
           hp: group.hp,
           speed: group.speed,
+          queryKey: group.queryKey,
+          repeatedQuery: group.repeatedQuery,
           delay: i * group.interval,
         });
       }

@@ -52,6 +52,26 @@ export class PrepScreen {
     document.getElementById('enemy-intel-panel').classList.add('hidden');
   }
 
+  _renderCodeSnippet(snippet) {
+    const panel = document.getElementById('code-snippet-panel');
+    const title = document.getElementById('code-snippet-title');
+    const code = document.getElementById('code-snippet-before');
+    const meta = document.getElementById('code-snippet-meta');
+    const goal = document.getElementById('code-snippet-goal');
+    if (!panel || !title || !code || !meta || !goal) return;
+
+    title.textContent = `[${snippet.language || 'code'}] ${snippet.title || 'code path'}`;
+    code.textContent = (snippet.before || []).join('\n');
+    meta.textContent = snippet.complexityBefore ? `current complexity: ${snippet.complexityBefore}` : '';
+    goal.textContent = snippet.goal ? `goal: ${snippet.goal}` : '';
+    panel.classList.remove('hidden');
+  }
+
+  _hideCodeSnippet() {
+    const panel = document.getElementById('code-snippet-panel');
+    if (panel) panel.classList.add('hidden');
+  }
+
   // Show the prep screen for a given level
   show(level, unlockedTowers, unlockedMods, onStart) {
     this.level = level;
@@ -60,6 +80,11 @@ export class PrepScreen {
 
     document.getElementById('cs-cmd-title').textContent = '--' + (level.title || 'mission').replace(/\s+/g, '-').toLowerCase();
     document.getElementById('cs-subtitle').textContent = '// ' + (level.intro || '');
+    if (level.codeSnippet) {
+      this._renderCodeSnippet(level.codeSnippet);
+    } else {
+      this._hideCodeSnippet();
+    }
 
     const grid = document.getElementById('cs-grid');
     grid.innerHTML = '';
@@ -148,5 +173,6 @@ export class PrepScreen {
   hide() {
     document.getElementById('card-select-screen').classList.add('hidden');
     this._hideEnemyIntel();
+    this._hideCodeSnippet();
   }
 }

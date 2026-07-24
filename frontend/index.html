@@ -136,6 +136,18 @@
     #card-select-screen .cs-prompt { color: #73DACA; font-weight: 700; margin-bottom: 6px; }
     #card-select-screen .cs-cmd { color: #C0CAF5; }
     #card-select-screen .cs-flag { color: #E0AF68; }
+    #code-snippet-panel {
+      margin: 8px 0 10px; padding: 10px 12px;
+      background: #0A0B10; border: 1px solid #282A36; border-left: 2px solid #73DACA;
+    }
+    #code-snippet-panel.hidden { display: none; }
+    #code-snippet-title { color: #73DACA; font-size: 11px; font-weight: 700; margin-bottom: 6px; }
+    #code-snippet-before {
+      color: #9ECE6A; font-family: inherit; font-size: 10px; line-height: 1.5;
+      white-space: pre-wrap; margin-bottom: 6px;
+    }
+    #code-snippet-meta { color: #E0AF68; font-size: 10px; line-height: 1.6; }
+    #code-snippet-goal { color: #8A8FAA; }
     #card-select-screen .cs-hr {
       color: #414868; margin: 6px 0; user-select: none;
     }
@@ -286,6 +298,37 @@
     }
     #pause-overlay.hidden { display:none; }
     #pause-overlay::before { content: '⏸ SIGSTOP — '; color: #E0AF68; }
+
+    #refactor-overlay {
+      position:absolute; top:0; left:0; width:960px; height:690px;
+      background:rgba(13,14,20,0.88); z-index:34; pointer-events:auto;
+      display:flex; align-items:center; justify-content:center;
+    }
+    #refactor-overlay.hidden { display:none; }
+    .result-review {
+      margin-top:10px; padding:10px 12px; background:#0A0B10;
+      border:1px solid #282A36; border-left:2px solid #E0AF68;
+      color:#8A8FAA; font-size:10px; line-height:1.7; white-space:pre-line;
+    }
+    .result-review.hidden { display:none; }
+    .result-review strong { color:#E0AF68; }
+    .refactor-term {
+      width:620px; background:#0D0E14; border:1px solid #73DACA;
+      box-shadow:0 0 24px rgba(115,218,202,0.08); padding:18px 22px;
+      font-size:12px; line-height:1.7;
+    }
+    #refactor-title { color:#E0AF68; font-weight:700; margin-bottom:8px; }
+    #refactor-title::before { content:'$ '; color:#73DACA; }
+    #refactor-desc { color:#8A8FAA; margin-bottom:12px; }
+    .refactor-choice {
+      width:100%; text-align:left; margin:8px 0; padding:10px 12px;
+      background:#0A0B10; border:1px solid #282A36; color:#C0CAF5;
+      font-family:inherit; font-size:11px; cursor:pointer;
+    }
+    .refactor-choice:hover { border-color:#73DACA; background:#1A2B2B; }
+    .refactor-choice-label { color:#73DACA; font-weight:700; display:block; margin-bottom:2px; }
+    .refactor-choice-meta { color:#E0AF68; display:block; margin-bottom:2px; }
+    .refactor-choice-desc { color:#8A8FAA; display:block; }
 
     /* ── Tower info — IDE tooltip ── */
     #tower-info {
@@ -577,11 +620,11 @@
       <span class="lives" id="hud-lives">♥ 20</span>
       <div class="complexity-bar">
         <div class="complexity-fill" id="complexity-fill" style="width:0%"></div>
-        <div class="complexity-text" id="complexity-text">0/0 slots</div>
+        <div class="complexity-text" id="complexity-text">Complexity 0/0</div>
       </div>
-      <div class="pressure-bar" title="processing pressure">
+      <div class="pressure-bar" title="runtime processing pressure">
         <div class="pressure-fill" id="pressure-fill" style="width:0%"></div>
-        <div class="pressure-text" id="pressure-text">pressure 0%</div>
+        <div class="pressure-text" id="pressure-text">Runtime 0%</div>
       </div>
       <span class="hud-spacer"></span>
       <span class="level-title" id="hud-level-title">算法防线</span>
@@ -650,6 +693,12 @@
         <div class="cs-term-body">
           <div class="cs-prompt">$ ./configure <span class="cs-flag">--mission</span> <span id="cs-cmd-title">select-cards</span></div>
           <div id="cs-subtitle" style="color:#565F89;font-size:10px;margin-bottom:8px;"></div>
+          <div id="code-snippet-panel" class="hidden">
+            <div id="code-snippet-title"></div>
+            <pre id="code-snippet-before"></pre>
+            <div id="code-snippet-meta"></div>
+            <div id="code-snippet-goal"></div>
+          </div>
           <div class="cs-hr">──────────────────────────────────────────────────</div>
           <div id="cs-grid"></div>
           <div class="cs-hr">──────────────────────────────────────────────────</div>
@@ -753,6 +802,7 @@
           <div id="result-title"></div>
           <div class="result-hr">──────────────────────────────────────────</div>
           <div class="result-stats" id="result-stats"></div>
+          <div id="result-review" class="result-review hidden"></div>
           <div class="result-hr">──────────────────────────────────────────</div>
           <div class="result-btns">
             <button id="btn-retry" class="result-btn primary">$ make --retry</button>
@@ -763,6 +813,13 @@
     </div>
 
     <!-- Overlays -->
+    <div id="refactor-overlay" class="hidden">
+      <div class="refactor-term">
+        <div id="refactor-title"></div>
+        <div id="refactor-desc"></div>
+        <div id="refactor-choices"></div>
+      </div>
+    </div>
     <div id="alert-overlay">Vector Border Exceeded!</div>
     <div id="wave-announce"></div>
     <div id="pause-overlay" class="hidden">PAUSED</div>

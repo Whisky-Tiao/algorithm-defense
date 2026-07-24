@@ -29,10 +29,10 @@ export const LEVELS = [
       { x: CANVAS_WIDTH, y: 260 },
     ],
     codePathNodes: [
-      { label: 'input stream', ...C(2, 6) },
-      { label: 'scan loop', ...C(7, 6) },
-      { label: 'process()', ...C(16, 10) },
-      { label: 'output core', ...C(22, 6) },
+      { kind: 'in', label: 'input stream', ...C(2, 6) },
+      { kind: 'loop', label: 'scan loop', ...C(7, 6) },
+      { kind: 'process', label: 'process()', ...C(16, 10) },
+      { kind: 'out', label: 'output core', ...C(22, 6) },
     ],
     waves: [
       {
@@ -133,7 +133,52 @@ export const LEVELS = [
     type: 'challenge',
     title: '溢出试炼',
     subtitle: 'Chapter 1-3 · Overflow Trial',
-    intro: '重复查询输入正在冲击查询节点。尝试建立快速索引，而不是每次都逐个检查。',
+    intro: '重复查询输入正在冲击查询节点。先观察这段慢代码，再决定是否建立索引来避免每次都逐个检查。',
+    codeSnippet: {
+      title: 'Repeated query bottleneck',
+      language: 'cpp',
+      before: [
+        'for (int q = 0; q < Q; q++) {',
+        '  int ans = 0;',
+        '  for (int i = 0; i < N; i++) {',
+        '    if (a[i] == query[q]) ans++;',
+        '  }',
+        '  cout << ans << "\\n";',
+        '}',
+      ],
+      complexityBefore: 'O(NQ)',
+      goal: '把重复线性扫描重构为一次建表 + 直接查询。',
+    },
+    refactorPrompt: {
+      title: 'REFACTOR CHECKPOINT: query loop pressure spike',
+      description: '第一波后，重复查询开始堆积。选择一次代码重构来决定后续运行压力。',
+    },
+    refactorChoices: [
+      {
+        id: 'build-index',
+        label: 'Precompute frequency index',
+        complexityAfter: 'O(N + Q)',
+        result: 'accepted',
+        description: '先扫描一次输入建立频率表，后续 query 可以直接定位。',
+        effects: { pressureLimitBonus: 8 },
+      },
+      {
+        id: 'sort-each-query',
+        label: 'Sort before every query',
+        complexityAfter: 'O(Q * N log N)',
+        result: 'tle-risk',
+        description: '每次查询前都排序会引入更多重复工作，压力不会真正下降。',
+        effects: { pressureLimitBonus: 0 },
+      },
+    ],
+    settlement: {
+      acceptedTitle: 'ACCEPTED — Process exited with code 0',
+      failedTitle: 'TIME LIMIT EXCEEDED — runtime pressure overflow',
+      localReview: {
+        accepted: '你把重复扫描重构成了 frequency index。后续 repeat 输入不再反复穿过整段 query loop，Runtime 压力被压住了。',
+        failed: '程序仍在为每个 query 重复扫描输入。敌潮堆积代表 O(NQ) 在输入规模变大后失控，下一次应先建立索引。',
+      },
+    },
     maxSlots: 16,
     lives: 15,
     cardSlots: 2,
@@ -155,15 +200,15 @@ export const LEVELS = [
       { x: CANVAS_WIDTH, y: 460 },
     ],
     codePathNodes: [
-      { label: 'input stream', ...C(1, 4) },
-      { label: 'query loop', ...C(8, 4) },
-      { label: 'index table', ...C(15, 5) },
-      { label: 'output core', ...C(22, 11) },
+      { kind: 'in', label: 'input stream', ...C(1, 4) },
+      { kind: 'loop', label: 'query loop', ...C(8, 4) },
+      { kind: 'index', label: 'index table', ...C(15, 5) },
+      { kind: 'out', label: 'output core', ...C(22, 11) },
     ],
     waves: [
       {
         delayBeforeWave: 2,
-        hint: 'repeat 输入开始出现：逐个检查可以处理，但压力会上升。试试在 query loop 附近部署快速索引塔。',
+        hint: 'repeat 输入开始出现：每个 query 都在重新扫描数组。观察 Runtime 压力，第一波后会出现重构机会。',
         enemies: [
           { type: 'CharBug', variant: 'keyA', count: 5, interval: 0.8, hp: 45, speed: 55, repeatedQuery: true, queryKey: 'A' },
           { type: 'CharBug', variant: 'keyB', count: 5, interval: 0.8, hp: 45, speed: 55, repeatedQuery: true, queryKey: 'B' },

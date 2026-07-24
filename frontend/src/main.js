@@ -42,6 +42,11 @@ const hudLives = document.getElementById('hud-lives');
 const hudScore = document.getElementById('hud-score');
 const resultTitle = document.getElementById('result-title');
 const resultStats = document.getElementById('result-stats');
+const resultReview = document.getElementById('result-review');
+const refactorOverlay = document.getElementById('refactor-overlay');
+const refactorTitle = document.getElementById('refactor-title');
+const refactorDesc = document.getElementById('refactor-desc');
+const refactorChoices = document.getElementById('refactor-choices');
 
 // ── Core objects ──
 const renderer = new Renderer(canvas);
@@ -144,6 +149,12 @@ let selectedCards = [];
 let pendingLevelId = null;
 let cardCooldowns = {};
 let processingPressure = 0;
+let pressureHintCooldown = 0;
+let chosenRefactor = null;
+let refactorPending = false;
+let refactorShown = false;
+let runtimePressureLimitBonus = 0;
+let peakProcessingPressure = 0;
 
 function cardKey(cardId, isMod) { return isMod ? 'M:' + cardId : 'T:' + cardId; }
 
@@ -250,6 +261,7 @@ function goToMenu() {
   unlockScreen.classList.add('hidden');
   cardSelectScreen.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
+  if (refactorOverlay) refactorOverlay.classList.add('hidden');
   prepScreen.hide();
   currentLevel = null;
   towers = [];
@@ -508,6 +520,65 @@ function showWaveAnnouncement(text, duration = 2.0) {
   announceTimer = duration;
 }
 
+function shouldShowRefactorChoice() {
+  return currentLevel?.refactorChoices?.length && waveMgr?.currentWave === 0 && !refactorShown && !chosenRefactor;
+}
+
+function showRefactorChoice() {
+  if (!refactorOverlay || !refactorTitle || !refactorDesc || !refactorChoices) return;
+  refactorPending = true;
+  refactorShown = true;
+  refactorTitle.textContent = currentLevel.refactorPrompt?.title || 'REFACTOR CHECKPOINT';
+  refactorDesc.textContent = currentLevel.refactorPrompt?.description || '选择一次重构来影响后续运行压力。';
+  refactorChoices.innerHTML = '';
+
+  for (const choice of currentLevel.refactorChoices) {
+    const btn = document.createElement('button');
+    btn.className = 'refactor-choice';
+
+    const label = document.createElement('span');
+    label.className = 'refactor-choice-label';
+    label.textContent = choice.label;
+
+    const meta = document.createElement('span');
+    meta.className = 'refactor-choice-meta';
+    meta.textContent = choice.complexityAfter;
+
+    const desc = document.createElement('span');
+    desc.className = 'refactor-choice-desc';
+    desc.textContent = choice.description;
+
+    btn.appendChild(label);
+    btn.appendChild(meta);
+    btn.appendChild(desc);
+    btn.addEventListener('click', () => applyRefactorChoice(choice));
+    refactorChoices.appendChild(btn);
+  }
+
+  refactorOverlay.classList.remove('hidden');
+}
+
+function applyRefactorChoice(choice) {
+  chosenRefactor = choice;
+  refactorPending = false;
+  runtimePressureLimitBonus = choice.effects?.pressureLimitBonus || 0;
+  if (refactorOverlay) refactorOverlay.classList.add('hidden');
+
+  if (choice.effects?.addTowerCard) {
+    const exists = selectedCards.some(card => card.id === choice.effects.addTowerCard && !card.isMod);
+    if (!exists) {
+      selectedCards.push({ id: choice.effects.addTowerCard, isMod: false });
+      buildCardBar();
+    }
+  }
+
+  const accepted = choice.result === 'accepted';
+  showWaveAnnouncement(accepted ? `Refactor applied: ${choice.complexityAfter}` : `TLE risk remains: ${choice.complexityAfter}`, 3.0);
+  if (!accepted) showAlert('重构没有降低重复查询压力。', 2.0);
+  betweenWaveTimer = 0;
+  waveMgr.startNextWave();
+}
+
 // ── Projectile callback ──
 function onTowerFire(tower, target, triggerModulo) {
   let projType = 'bullet';
@@ -568,6 +639,12 @@ function startLevel(levelId) {
   selectedPlacedTower = null;
   cardCooldowns = {};
   processingPressure = 0;
+  pressureHintCooldown = 0;
+  chosenRefactor = null;
+  refactorPending = false;
+  refactorShown = false;
+  runtimePressureLimitBonus = 0;
+  peakProcessingPressure = 0;
   _lastHudState = '';
 
   complexityMgr = new ComplexityManager(level.maxSlots);
@@ -608,7 +685,7 @@ function startLevel(levelId) {
 
 function calculateProcessingPressure() {
   const activeEnemies = enemies.filter(enemy => !enemy.dead).length;
-  const pressureLimit = currentLevel?.pressureLimit || 18;
+  const pressureLimit = (currentLevel?.pressureLimit || 18) + runtimePressureLimitBonus;
   return Math.min(1, activeEnemies / pressureLimit);
 }
 
@@ -619,10 +696,10 @@ function updateHUD() {
   const frac = complexityMgr.getUsageFraction();
   const pct = Math.round(frac * 100);
   const cls = 'complexity-fill' + (frac > 0.9 ? ' danger' : frac > 0.7 ? ' warn' : '');
-  const slotsText = `slots ${complexityMgr.usedSlots}/${complexityMgr.maxSlots}`;
+  const slotsText = `Complexity ${complexityMgr.usedSlots}/${complexityMgr.maxSlots}`;
   const pressurePct = Math.round(processingPressure * 100);
   const pressureCls = 'pressure-fill' + (processingPressure > 0.9 ? ' danger' : processingPressure > 0.65 ? ' warn' : '');
-  const pressureLabel = `pressure ${pressurePct}%`;
+  const pressureLabel = `Runtime ${pressurePct}%`;
   const waveText = waveMgr ? waveMgr.getCurrentWaveDisplay() : 'Wave 0/0';
   const livesText = `♥ ${lives}`;
   const scoreText = scoreSys ? scoreSys.getDisplayScore() : 'Score: 0';
@@ -640,6 +717,18 @@ function updateHUD() {
   hudScore.textContent = scoreText;
 }
 
+function maybeShowPressureHint() {
+  if (pressureHintCooldown > 0 || processingPressure < 0.72 || !waveMgr?.waveActive) return;
+
+  const repeatCount = enemies.filter(enemy => !enemy.dead && enemy.repeatedQuery).length;
+  if (repeatCount >= 4) {
+    showAlert('重复查询堆积：快速索引更有效', 2.0);
+  } else {
+    showAlert('Runtime 压力高：逐个处理正在吃力', 2.0);
+  }
+  pressureHintCooldown = 8;
+}
+
 // ── Game update ──
 let _cdRebuildTimer = 0;
 
@@ -653,6 +742,7 @@ function update(dt) {
     announceTimer -= dt;
     if (announceTimer <= 0) waveAnnounce.classList.remove('visible');
   }
+  if (pressureHintCooldown > 0) pressureHintCooldown -= dt;
   renderer.updateShake(dt);
 
   // Dialogue system update (even outside battle)
@@ -662,6 +752,7 @@ function update(dt) {
 
   // Only run game logic in BATTLE_MODE
   if (gameLoop.state !== STATE.BATTLE_MODE) return;
+  if (refactorPending) return;
 
   if (complexityMgr) complexityMgr.updateCooldowns(dt);
 
@@ -683,6 +774,10 @@ function update(dt) {
   waveMgr.update(dt, enemies);
 
   if (waveMgr.isBetweenWaves()) {
+    if (shouldShowRefactorChoice()) {
+      showRefactorChoice();
+      return;
+    }
     betweenWaveTimer += dt;
     if (betweenWaveTimer >= 3.0) {
       betweenWaveTimer = 0;
@@ -694,6 +789,8 @@ function update(dt) {
 
   for (const enemy of enemies) enemy.update(dt);
   processingPressure = calculateProcessingPressure();
+  peakProcessingPressure = Math.max(peakProcessingPressure, processingPressure);
+  maybeShowPressureHint();
 
   const assertTowers = towers.filter(t => t.revealsCloaked);
   for (const enemy of enemies) {
@@ -802,6 +899,33 @@ function render(alpha) {
 }
 
 // ── End game ──
+function renderBattleReview(victory, stats) {
+  if (!resultReview) return;
+  const snippet = currentLevel?.codeSnippet;
+  const settlement = currentLevel?.settlement;
+  if (!snippet && !settlement && !chosenRefactor) {
+    resultReview.classList.add('hidden');
+    resultReview.textContent = '';
+    return;
+  }
+
+  const before = snippet?.complexityBefore || 'unknown';
+  const after = chosenRefactor?.complexityAfter || 'not refactored';
+  const review = victory ? settlement?.localReview?.accepted : settlement?.localReview?.failed;
+  const fallback = victory
+    ? 'Accepted. 运行压力保持在预算内，程序通过了本轮输入。'
+    : 'TLE. 运行压力超过预算，程序没有在限制内完成。';
+
+  resultReview.innerHTML = `
+<strong>Post-battle review</strong>
+Bottleneck: ${before} repeated query scan
+Refactor: ${chosenRefactor?.label || 'none'} (${after})
+Peak Runtime: ${Math.round(peakProcessingPressure * 100)}%
+${review || fallback}
+  `.trim();
+  resultReview.classList.remove('hidden');
+}
+
 function endGame(victory) {
   gameLoop.setState(victory ? STATE.VICTORY : STATE.GAME_OVER);
   const stats = scoreSys.finalize(complexityMgr);
@@ -878,18 +1002,23 @@ function endGame(victory) {
   }
 
   // Regular result screen (defeat or final level / no reward)
+  const settlement = currentLevel?.settlement;
   const titleText = victory
-    ? (victoryMsgs[currentLevel?.id] || 'COMPILE SUCCESS')
-    : (defeatMsgs[currentLevel?.id] || 'SEGFAULT - GAME OVER');
-  resultTitle.textContent = victory
-    ? `Process exited with code 0 (${titleText})`
-    : titleText;
+    ? (settlement?.acceptedTitle || victoryMsgs[currentLevel?.id] || 'COMPILE SUCCESS')
+    : (settlement?.failedTitle || defeatMsgs[currentLevel?.id] || 'SEGFAULT - GAME OVER');
+  resultTitle.textContent = titleText;
   resultTitle.className = victory ? 'result-ok' : 'result-error';
+
+  const snippet = currentLevel?.codeSnippet;
+  const refactorLine = snippet || chosenRefactor
+    ? `<br>Complexity: ${snippet?.complexityBefore || '?'} → ${chosenRefactor?.complexityAfter || 'not refactored'}<br>Refactor: ${chosenRefactor?.label || 'none'}  |  Peak Runtime: ${Math.round(peakProcessingPressure * 100)}%`
+    : '';
   resultStats.innerHTML = `
     Time: ${stats.time}s  |  Kills: ${stats.kills}<br>
     Efficiency: +${stats.efficiencyBonus}  |  Time Bonus: +${stats.timeBonus}<br>
-    <strong>Score: ${stats.score}</strong>
+    <strong>Score: ${stats.score}</strong>${refactorLine}
   `;
+  renderBattleReview(victory, stats);
   resultScreen.classList.remove('hidden');
 }
 
